@@ -210,6 +210,35 @@
       padding: 10px 16px; border-radius: 9px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
     }
     .toast.show { opacity: 1; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 620px; width: 100%;
+      max-height: 82vh; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    }
+    .modal-head {
+      padding: 16px 20px; border-bottom: 1px solid var(--line);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; }
+    .modal-close {
+      border: none; background: #f3f4f6; border-radius: 8px; padding: 6px 10px;
+      font-weight: 700; cursor: pointer;
+    }
+    .modal-body { padding: 12px 20px 18px; overflow-y: auto; }
+    .rate-row { cursor: pointer; }
+    .rate-row:hover td { background: var(--primary-soft); }
+    .label-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .label-row label { margin-bottom: 0; }
+    .mini-btn {
+      border: 1px solid #bfdbfe; background: var(--primary-soft); color: var(--primary);
+      font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+    }
+    .mini-btn:hover { background: #dbeafe; }
   </style>
 </head>
 <body>
@@ -281,17 +310,39 @@
               </select>
             </div>
           </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="sal-dependents">공제대상 가족 수 (본인 포함)</label>
+              <input type="number" id="sal-dependents" value="1" min="1" max="11" />
+            </div>
+            <div class="field">
+              <label for="sal-tax-rate">원천징수 세액 비율</label>
+              <select id="sal-tax-rate">
+                <option value="0.8">80%</option>
+                <option value="1" selected>100% (기본)</option>
+                <option value="1.2">120%</option>
+              </select>
+            </div>
+          </div>
           <div class="field">
-            <label for="sal-ind">산재보험 사업주 요율 (%, 업종별 상이)</label>
-            <input type="number" id="sal-ind" value="1.47" step="0.01" min="0" max="20" />
-            <div class="hint">전 업종 평균 참고치 약 1.47%</div>
+            <label for="sal-kids-tax">8~20세 자녀 수 (세액공제용)</label>
+            <input type="number" id="sal-kids-tax" value="0" min="0" max="10" />
+            <div class="hint">1명 12,500원 / 2명 29,160원 / 3명 이상 +25,000원 차감</div>
+          </div>
+          <div class="field">
+            <div class="label-row">
+              <label for="sal-ind">산재보험 사업주 요율 (%, 업종별 상이)</label>
+              <button type="button" class="mini-btn" onclick="openIndModal()">업종별 요율표 보기</button>
+            </div>
+            <input type="number" id="sal-ind" value="1.47" step="0.01" min="0" max="25" />
+            <div class="hint">전체 평균 약 1.47% · 출퇴근 재해 0.06% 별도</div>
           </div>
         </div>
 
         <div class="card">
           <h2 id="sal-result-title">2027년 4대보험 계산 결과</h2>
           <div class="kpi">
-            <div class="label">예상 월 수령액 (간이세액 소득세 차감 전)</div>
+            <div class="label">예상 월 실수령액 (4대보험 + 간이세액 소득세·지방세 차감 후)</div>
             <div class="val" id="sal-net">-</div>
             <div class="sub" id="sal-base-info">-</div>
           </div>
@@ -302,7 +353,7 @@
             <tbody id="sal-tbody"></tbody>
           </table>
           <p class="hint" style="margin-top:8px;">
-            ※ 공단 기준소득월액 상·하한액, 신고 보수월액, 절사 방식에 따라 실제 고지액과 소액 차이가 날 수 있습니다. 소득세·지방소득세는 별도 차감합니다.
+            ※ 국민연금 기준소득월액 상·하한(41만~659만 원, 2026.7~2027.6 기준)을 반영합니다. 소득세·지방소득세는 간이세액 산식 추정치이므로 실제 국세청 간이세액표·연말정산·개별 공제에 따라 소액 차이가 날 수 있습니다.
           </p>
           <div class="actions">
             <button class="btn btn-primary" onclick="copySalarySummary()">결과 복사</button>
@@ -465,6 +516,24 @@
 
   <div class="toast" id="toast"></div>
 
+  <div class="modal-backdrop" id="ind-modal" onclick="if(event.target===this)closeIndModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ind-modal-title">
+      <div class="modal-head">
+        <h3 id="ind-modal-title">주요 업종별 산재보험료율 참고표 (2026년 고시)</h3>
+        <button type="button" class="modal-close" onclick="closeIndModal()">닫기</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint" style="margin:0 0 10px;">
+          행 클릭 시 요율이 자동 입력됩니다. (고용노동부 고시 제2025-91호 기준 · <strong>출퇴근 재해 0.06% 별도</strong> · 사업장별 개별실적요율은 고용·산재보험 토탈서비스에서 확인하세요.)
+        </p>
+        <table>
+          <thead><tr><th>업종 구분</th><th class="num">고시 요율(%)</th></tr></thead>
+          <tbody id="ind-rate-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <script>
     const RATES = {
       2026: {
@@ -545,6 +614,108 @@
       setTimeout(() => el.classList.remove("show"), 2000);
     }
 
+    function estimateMonthlyIncomeTax(monthlyTaxable, dependents, kidsTax, ratePct, npMonthly) {
+      if (monthlyTaxable <= 0) return 0;
+      const annual = monthlyTaxable * 12;
+      let earnedDed = 0;
+      if (annual <= 5000000) earnedDed = annual * 0.7;
+      else if (annual <= 15000000) earnedDed = 3500000 + (annual - 5000000) * 0.4;
+      else if (annual <= 45000000) earnedDed = 7500000 + (annual - 15000000) * 0.15;
+      else if (annual <= 100000000) earnedDed = 12000000 + (annual - 45000000) * 0.05;
+      else earnedDed = Math.min(20000000, 14750000 + (annual - 100000000) * 0.02);
+
+      const personalDed = Math.max(1, dependents) * 1500000;
+      const npDed = Math.min(npMonthly * 12, annual);
+      // 간이세액표 특별소득공제 근사치 (1인/2인/3인+)
+      let specialDed = 0;
+      if (dependents === 1) {
+        if (annual <= 30000000) specialDed = 3100000 + annual * 0.04;
+        else if (annual <= 45000000) specialDed = 3100000 + annual * 0.04 - (annual - 30000000) * 0.05;
+        else if (annual <= 70000000) specialDed = 3100000 + annual * 0.015;
+        else specialDed = 3100000 + annual * 0.005;
+      } else if (dependents === 2) {
+        if (annual <= 30000000) specialDed = 3600000 + annual * 0.04;
+        else if (annual <= 45000000) specialDed = 3600000 + annual * 0.04 - (annual - 30000000) * 0.05;
+        else if (annual <= 70000000) specialDed = 3600000 + annual * 0.02;
+        else specialDed = 3600000 + annual * 0.01;
+      } else {
+        if (annual <= 30000000) specialDed = 5000000 + annual * 0.07;
+        else if (annual <= 45000000) specialDed = 5000000 + annual * 0.07 - (annual - 30000000) * 0.05;
+        else if (annual <= 70000000) specialDed = 5000000 + annual * 0.05;
+        else specialDed = 5000000 + annual * 0.03;
+      }
+
+      const taxBase = Math.max(0, annual - earnedDed - personalDed - npDed - specialDed);
+      let calcTax = 0;
+      if (taxBase <= 14000000) calcTax = taxBase * 0.06;
+      else if (taxBase <= 50000000) calcTax = 840000 + (taxBase - 14000000) * 0.15;
+      else if (taxBase <= 88000000) calcTax = 6240000 + (taxBase - 50000000) * 0.24;
+      else if (taxBase <= 150000000) calcTax = 15360000 + (taxBase - 88000000) * 0.35;
+      else if (taxBase <= 300000000) calcTax = 37060000 + (taxBase - 150000000) * 0.38;
+      else calcTax = 94060000 + (taxBase - 300000000) * 0.4;
+
+      let credit = calcTax <= 1300000 ? calcTax * 0.55 : 715000 + (calcTax - 1300000) * 0.3;
+      let creditCap = 740000;
+      if (annual <= 33000000) creditCap = 740000;
+      else if (annual <= 70000000) creditCap = Math.max(660000, 740000 - (annual - 33000000) * 0.008);
+      else creditCap = Math.max(500000, 660000 - (annual - 70000000) * 0.5);
+      credit = Math.min(credit, creditCap);
+
+      const finalAnnualTax = Math.max(0, calcTax - credit);
+      let monthlyTax = finalAnnualTax / 12;
+
+      // 8~20세 자녀세액공제 차감
+      let childDedMonth = 0;
+      if (kidsTax === 1) childDedMonth = 12500;
+      else if (kidsTax === 2) childDedMonth = 29160;
+      else if (kidsTax >= 3) childDedMonth = 29160 + (kidsTax - 2) * 25000;
+      monthlyTax = Math.max(0, monthlyTax - childDedMonth);
+
+      monthlyTax = monthlyTax * ratePct;
+      return monthlyTax < 1000 ? 0 : floor10(monthlyTax);
+    }
+
+    const IND_RATES = [
+      ["전체 업종 평균 (기본값)", 1.47],
+      ["금융 및 보험업", 0.5],
+      ["전기기계기구·정밀기구·전자제품 제조", 0.6],
+      ["전문·보건·교육·여가 관련 서비스", 0.6],
+      ["부동산 및 임대업", 0.7],
+      ["전기·가스·증기·수도사업", 0.7],
+      ["의약품·화장품·석유제품 제조", 0.7],
+      ["시설관리 및 사업지원 서비스", 0.8],
+      ["도소매·음식·숙박업", 0.8],
+      ["철도·항공·창고·운수 관련 서비스", 0.8],
+      ["출판·인쇄·통신·국가/지자체", 0.9],
+      ["금속제련업", 1.0],
+      ["섬유 및 섬유제품 제조", 1.1],
+      ["화학·고무·기계기구·금속 제조", 1.3],
+      ["식료품 제조업", 1.6],
+      ["육상 및 수상운수업", 1.8],
+      ["농업 / 목재 및 종이제품 제조", 2.0],
+      ["선박건조 및 수리업", 2.4],
+      ["어업", 2.7],
+      ["건설업 (일반건설공사 등)", 3.5],
+      ["석회석·금속·비금속·기타 광업", 5.7],
+      ["임업", 5.8],
+      ["석탄광업 및 채석업", 18.5]
+    ];
+
+    function openIndModal() {
+      const tb = document.getElementById("ind-rate-tbody");
+      tb.innerHTML = IND_RATES.map(([name, rate]) =>
+        `<tr class="rate-row" onclick="selectIndRate(${rate})"><td>${name}</td><td class="num"><strong>${rate.toFixed(2)}%</strong></td></tr>`
+      ).join("");
+      document.getElementById("ind-modal").classList.add("open");
+    }
+    function closeIndModal() { document.getElementById("ind-modal").classList.remove("open"); }
+    function selectIndRate(rate) {
+      document.getElementById("sal-ind").value = rate;
+      closeIndModal();
+      calcSalary();
+      toast(`산재보험 요율 ${rate}% 적용됨 (출퇴근 0.06% 별도)`);
+    }
+
     let lastSalaryData = null;
     function calcSalary() {
       const r = RATES[currentYear];
@@ -554,13 +725,18 @@
       const meal = Math.min(200000, Math.max(0, Number(document.getElementById("sal-meal").value) || 0));
       const car = Math.min(200000, Math.max(0, Number(document.getElementById("sal-car").value) || 0));
       const kids = Math.max(0, Math.floor(Number(document.getElementById("sal-kids").value) || 0));
+      const dependents = Math.max(1, Math.floor(Number(document.getElementById("sal-dependents").value) || 1));
+      const kidsTax = Math.max(0, Math.floor(Number(document.getElementById("sal-kids-tax").value) || 0));
+      const taxPct = Number(document.getElementById("sal-tax-rate").value) || 1;
       const empBizRate = Number(document.getElementById("sal-emp-size").value) || 0.0025;
       const indRate = Math.max(0, Number(document.getElementById("sal-ind").value) || 0) / 100;
 
       const nonTax = meal + car + kids * 200000;
       const taxable = Math.max(0, total - nonTax);
 
-      const npEmp = floor10(taxable * r.np);
+      // 국민연금 기준소득월액 상·하한액 적용 (2026.7~2027.6 기준: 41만 ~ 659만 원)
+      const npBase = taxable > 0 ? Math.min(6590000, Math.max(410000, taxable)) : 0;
+      const npEmp = floor10(npBase * r.np);
       const npBiz = npEmp;
       const hiTotalAmt = floor10(taxable * r.hiTotal);
       const hiEmp = floor10(taxable * r.hi);
@@ -571,25 +747,31 @@
       const eiBiz = floor10(taxable * (0.009 + empBizRate));
       const indBiz = floor10(taxable * indRate);
 
-      const empSum = npEmp + hiEmp + ltcEmp + eiEmp;
+      const empInsSum = npEmp + hiEmp + ltcEmp + eiEmp;
+      const incTax = estimateMonthlyIncomeTax(taxable, dependents, kidsTax, taxPct, npEmp);
+      const locTax = incTax === 0 ? 0 : floor10(incTax * 0.1);
+      const empSum = empInsSum + incTax + locTax;
       const bizSum = npBiz + hiBiz + ltcBiz + eiBiz + indBiz;
       const net = total - empSum;
 
-      lastSalaryData = { year: currentYear, total, nonTax, taxable, npEmp, hiEmp, ltcEmp, eiEmp, empSum, npBiz, hiBiz, ltcBiz, eiBiz, indBiz, bizSum, net };
+      lastSalaryData = { year: currentYear, total, nonTax, taxable, npEmp, hiEmp, ltcEmp, eiEmp, incTax, locTax, empInsSum, empSum, npBiz, hiBiz, ltcBiz, eiBiz, indBiz, bizSum, net };
 
       document.getElementById("sal-net").textContent = fmt(net);
       document.getElementById("sal-base-info").textContent =
-        (payMode === "annual" ? `월 환산 세전: ${fmt(total)} (÷${div}) · ` : "") +
-        `보수월액(과세): ${fmt(taxable)} · 비과세: ${fmt(nonTax)} · 근로자 공제율 약 ${total ? ((empSum / total) * 100).toFixed(2) : "0.00"}%` +
-        (payMode === "annual" ? ` · 연 수령액(소득세 전): ${fmt(net * 12)}` : "");
+        (payMode === "annual" ? `월 환산: ${fmt(total)} (÷${div}) · ` : "") +
+        `과세: ${fmt(taxable)} · 공제 합계: ${fmt(empSum)} (${total ? ((empSum / total) * 100).toFixed(2) : "0.00"}%)` +
+        (payMode === "annual" ? ` · 연 실수령 추정: ${fmt(net * 12)}` : "");
 
+      const npCapNote = taxable > 6590000 ? " <small>(상한 적용)</small>" : (taxable > 0 && taxable < 410000 ? " <small>(하한 적용)</small>" : "");
       document.getElementById("sal-tbody").innerHTML = `
-        <tr><td>국민연금 (${r.npLabel} / ${r.npLabel})</td><td class="num">${fmt(npEmp)}</td><td class="num">${fmt(npBiz)}</td></tr>
+        <tr><td>국민연금 (${r.npLabel} / ${r.npLabel})${npCapNote}</td><td class="num">${fmt(npEmp)}</td><td class="num">${fmt(npBiz)}</td></tr>
         <tr><td>건강보험 (${r.hiLabel} / ${r.hiLabel})</td><td class="num">${fmt(hiEmp)}</td><td class="num">${fmt(hiBiz)}</td></tr>
         <tr><td>장기요양보험 (건보료×${r.ltcLabel}÷2)</td><td class="num">${fmt(ltcEmp)}</td><td class="num">${fmt(ltcBiz)}</td></tr>
         <tr><td>고용보험 (근로 0.9% / 사업주 0.9%+고안)</td><td class="num">${fmt(eiEmp)}</td><td class="num">${fmt(eiBiz)}</td></tr>
         <tr><td>산재보험 (사업주 전액)</td><td class="num">0원</td><td class="num">${fmt(indBiz)}</td></tr>
-        <tr class="total"><td>4대보험 합계</td><td class="num">${fmt(empSum)}</td><td class="num">${fmt(bizSum)}</td></tr>
+        <tr><td>근로소득세 (간이세액 추정)</td><td class="num">${fmt(incTax)}</td><td class="num">-</td></tr>
+        <tr><td>지방소득세 (소득세×10%)</td><td class="num">${fmt(locTax)}</td><td class="num">-</td></tr>
+        <tr class="total"><td>총 공제 / 부담 합계</td><td class="num">${fmt(empSum)}</td><td class="num">${fmt(bizSum)}</td></tr>
       `;
     }
 
@@ -597,11 +779,12 @@
       if (!lastSalaryData) return;
       const d = lastSalaryData;
       const text = [
-        `[${d.year} 4대보험 계산 결과]`,
-        `세전 총급여: ${fmt(d.total)} (비과세 ${fmt(d.nonTax)} / 과세 ${fmt(d.taxable)})`,
-        `근로자 공제 합계: ${fmt(d.empSum)} (연금 ${fmt(d.npEmp)}, 건강 ${fmt(d.hiEmp)}, 장기요양 ${fmt(d.ltcEmp)}, 고용 ${fmt(d.eiEmp)})`,
+        `[${d.year} 4대보험·실수령액 계산 결과]`,
+        `세전 월급여: ${fmt(d.total)} (비과세 ${fmt(d.nonTax)} / 과세 ${fmt(d.taxable)})`,
+        `4대보험 근로자: ${fmt(d.empInsSum)} (연금 ${fmt(d.npEmp)}, 건강 ${fmt(d.hiEmp)}, 장기요양 ${fmt(d.ltcEmp)}, 고용 ${fmt(d.eiEmp)})`,
+        `근로소득세·지방소득세(추정): ${fmt(d.incTax + d.locTax)} (소득 ${fmt(d.incTax)}, 지방 ${fmt(d.locTax)})`,
         `사업주 부담 합계: ${fmt(d.bizSum)} (산재 ${fmt(d.indBiz)} 포함)`,
-        `예상 수령액(소득세 차감 전): ${fmt(d.net)}`
+        `예상 월 실수령액: ${fmt(d.net)}`
       ].join("\n");
       navigator.clipboard.writeText(text).then(() => toast("결과를 복사했습니다."));
     }
@@ -612,7 +795,7 @@
       const rows = [
         ["연도", d.year],
         ["항목", "근로자", "사업주"],
-        ["세전 총급여", d.total, ""],
+        ["세전 월급여", d.total, ""],
         ["비과세 합계", d.nonTax, ""],
         ["과세 기준(보수월액)", d.taxable, ""],
         ["국민연금", d.npEmp, d.npBiz],
@@ -620,8 +803,10 @@
         ["장기요양보험", d.ltcEmp, d.ltcBiz],
         ["고용보험", d.eiEmp, d.eiBiz],
         ["산재보험", 0, d.indBiz],
-        ["4대보험 합계", d.empSum, d.bizSum],
-        ["소득세 차감 전 수령액", d.net, ""]
+        ["근로소득세(추정)", d.incTax, ""],
+        ["지방소득세(추정)", d.locTax, ""],
+        ["총 공제/부담 합계", d.empSum, d.bizSum],
+        ["예상 월 실수령액", d.net, ""]
       ];
       const csv = "\uFEFF" + rows.map((r) => r.join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -781,7 +966,7 @@
       navigator.clipboard.writeText(text).then(() => toast("리포트를 복사했습니다."));
     }
 
-    ["sal-total", "sal-meal", "sal-car", "sal-kids", "sal-emp-size", "sal-ind", "sal-sev-incl"].forEach((id) => {
+    ["sal-total", "sal-meal", "sal-car", "sal-kids", "sal-dependents", "sal-tax-rate", "sal-kids-tax", "sal-emp-size", "sal-ind", "sal-sev-incl"].forEach((id) => {
       document.getElementById(id).addEventListener("input", calcSalary);
     });
     ["day-wage", "day-days", "day-hours", "day-ret-mode"].forEach((id) => {
