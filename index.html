@@ -327,7 +327,7 @@
           <div class="field">
             <label for="sal-kids-tax">8~20세 자녀 수 (세액공제용)</label>
             <input type="number" id="sal-kids-tax" value="0" min="0" max="10" />
-            <div class="hint">1명 12,500원 / 2명 29,160원 / 3명 이상 +25,000원 차감</div>
+            <div class="hint">1명 20,830원 / 2명 45,830원 / 3명 이상 +33,330원 (2026.3.1 시행)</div>
           </div>
           <div class="field">
             <div class="label-row">
@@ -353,7 +353,7 @@
             <tbody id="sal-tbody"></tbody>
           </table>
           <p class="hint" style="margin-top:8px;">
-            ※ 국민연금 기준소득월액 상·하한(41만~659만 원, 2026.7~2027.6 기준)을 반영합니다. 소득세·지방소득세는 간이세액 산식 추정치이므로 실제 국세청 간이세액표·연말정산·개별 공제에 따라 소액 차이가 날 수 있습니다.
+            ※ 4대보험(국민연금 상·하한 41만~659만 원, 2026.7~2027.6 기준)은 고시 요율로 계산됩니다. 소득세·지방소득세는 간이세액 산식 추정치라 국세청 홈택스 조견표(hometax.go.kr)와 몇천~1만 원대 차이가 날 수 있으며, 실제 원천징수는 홈택스 간이세액표를 확인하세요.
           </p>
           <div class="actions">
             <button class="btn btn-primary" onclick="copySalarySummary()">결과 복사</button>
@@ -664,11 +664,11 @@
       const finalAnnualTax = Math.max(0, calcTax - credit);
       let monthlyTax = finalAnnualTax / 12;
 
-      // 8~20세 자녀세액공제 차감
+      // 8~20세 자녀세액공제 차감 (2026.3.1 시행 개정 기준)
       let childDedMonth = 0;
-      if (kidsTax === 1) childDedMonth = 12500;
-      else if (kidsTax === 2) childDedMonth = 29160;
-      else if (kidsTax >= 3) childDedMonth = 29160 + (kidsTax - 2) * 25000;
+      if (kidsTax === 1) childDedMonth = 20830;
+      else if (kidsTax === 2) childDedMonth = 45830;
+      else if (kidsTax >= 3) childDedMonth = 45830 + (kidsTax - 2) * 33330;
       monthlyTax = Math.max(0, monthlyTax - childDedMonth);
 
       monthlyTax = monthlyTax * ratePct;
